@@ -1,0 +1,56 @@
+# ============================================================
+# Sync Phase — Wave 0: Foundation (Namespace + Config + Secret)
+# ============================================================
+# PHASE: Sync (main deployment)
+# WAVE:  0 (default — first wave in the Sync phase)
+#
+# These are foundational resources that everything else depends
+# on. By putting them in wave 0, they exist before any
+# Deployment or StatefulSet tries to reference them.
+#
+# Wave 0 resources must ALL be healthy before wave 1 starts.
+# ============================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+# ============================================================
+# ConfigMap: Shared app configuration
+# All services read from this. Must exist before any pod starts.
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bookstore-config
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  APP_ENV: "production"
+  DB_HOST: "postgres-svc.bookstore.svc.cluster.local"
+  DB_PORT: "5432"
+  DB_NAME: "bookstore"
+  REDIS_HOST: "redis-svc.bookstore.svc.cluster.local"
+  REDIS_PORT: "6379"
+  API_BASE_URL: "http://backend-api-svc.bookstore.svc.cluster.local:8080"
+  LOG_LEVEL: "info"
+---
+# ============================================================
+# Secret: Database credentials
+# Referenced by PostgreSQL and Backend. Must exist first.
+# ============================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bookstore-secrets
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+type: Opaque
+stringData:
+  DB_USER: "bookstore_app"
+  DB_PASSWORD: "change-me-in-production"
+  REDIS_PASSWORD: "redis-secret-123"

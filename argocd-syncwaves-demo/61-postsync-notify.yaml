@@ -1,0 +1,54 @@
+# ============================================================
+# PostSync Hook — Wave 1: Notify Team
+# ============================================================
+# PHASE: PostSync
+# WAVE:  1 (runs AFTER the smoke test at wave 0 passes)
+#
+# Purpose: Notify the team that deployment succeeded AND
+#          smoke tests passed. This only fires if wave 0
+#          (smoke test) completed successfully.
+#
+# Why wave 1 instead of wave 0?
+#   We don't want to notify "deployed!" if the smoke test
+#   fails. By using wave 1, the notification only sends
+#   after we've confirmed the app actually works.
+# ============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postsync-notify
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        phase: postsync
+        wave: "1"
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: notify
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "========================================"
+              echo "  PostSync | Wave 1 | Notify"
+              echo "========================================"
+              echo "[$(date)] Smoke tests passed!"
+              echo "[$(date)] Sending deployment notification..."
+              sleep 2
+              echo "[$(date)] Slack #deployments:"
+              echo "  'Bookstore v3 deployed successfully."
+              echo "   All smoke tests passed.'"
+              echo ""
+              echo "  This Job will vanish (HookSucceeded)."
+              echo "========================================"

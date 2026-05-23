@@ -1,0 +1,81 @@
+# ============================================================
+# Sync Phase — Wave 3: Backend API
+# ============================================================
+# PHASE: Sync
+# WAVE:  3 (deploys AFTER Redis in wave 2 is healthy)
+#
+# The backend API connects to both PostgreSQL and Redis on
+# startup. By placing it in wave 3, we guarantee both are
+# ready — no crash loops, no retries, clean startup.
+#
+# The frontend (wave 4) depends on this API being available.
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-api
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  labels:
+    app: bookstore
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bookstore
+      tier: backend
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        tier: backend
+    spec:
+      containers:
+        - name: api
+          image: nginx:1.25-alpine     # Simulates a backend API
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: bookstore-config
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: bookstore-secrets
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bookstore-secrets
+                  key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-api-svc
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  selector:
+    app: bookstore
+    tier: backend
+  ports:
+    - port: 8080
+      targetPort: 8080

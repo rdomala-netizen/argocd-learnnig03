@@ -1,0 +1,55 @@
+# ============================================================
+# PreSync Hook — Wave -2: Cluster Readiness Check
+# ============================================================
+# PHASE: PreSync (before any app resources)
+# WAVE:  -2 (runs FIRST among all PreSync hooks)
+#
+# Purpose: Verify the cluster has enough resources before
+#          deploying anything. This prevents a half-deployed
+#          app if the cluster is under pressure.
+#
+# Execution order:
+#   THIS (-2) → DB Schema (-1) → [Sync phase begins]
+# ============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: presync-check-cluster
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        phase: presync
+        wave: "neg2"
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: check
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "========================================"
+              echo "  PreSync | Wave -2 | Cluster Check"
+              echo "========================================"
+              echo "[$(date)] Checking cluster readiness..."
+              sleep 2
+              echo "[$(date)] ✓ CPU capacity available"
+              sleep 1
+              echo "[$(date)] ✓ Memory capacity available"
+              sleep 1
+              echo "[$(date)] ✓ Storage class exists"
+              sleep 1
+              echo "[$(date)] Cluster is ready for deployment."
+              echo ""
+              echo "  Next: PreSync wave -1 (DB schema)"
+              echo "========================================"

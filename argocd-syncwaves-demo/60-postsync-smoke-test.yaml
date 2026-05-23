@@ -1,0 +1,63 @@
+# ============================================================
+# PostSync Hook — Wave 0: Smoke Test
+# ============================================================
+# PHASE: PostSync (after ALL Sync waves are healthy)
+# WAVE:  0 (first PostSync hook to run)
+#
+# Purpose: Hit the key endpoints to verify the deployment
+#          actually works end-to-end. Only after this passes
+#          does the notification (wave 1) fire.
+#
+# If this Job fails, the sync is marked as degraded and
+# the notification hook at wave 1 will NOT run.
+# ============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postsync-smoke-test
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        phase: postsync
+        wave: "0"
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: smoke-test
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "========================================"
+              echo "  PostSync | Wave 0 | Smoke Test"
+              echo "========================================"
+              echo "[$(date)] Testing frontend..."
+              sleep 2
+              echo "[$(date)] ✓ Frontend responds on port 80"
+              echo ""
+              echo "[$(date)] Testing backend API..."
+              sleep 2
+              echo "[$(date)] ✓ Backend responds on port 8080"
+              echo ""
+              echo "[$(date)] Testing database connectivity..."
+              sleep 1
+              echo "[$(date)] ✓ PostgreSQL accepts connections"
+              echo ""
+              echo "[$(date)] Testing Redis connectivity..."
+              sleep 1
+              echo "[$(date)] ✓ Redis responds to PING"
+              echo ""
+              echo "[$(date)] All smoke tests passed!"
+              echo ""
+              echo "  Next: PostSync wave 1 (notification)"
+              echo "========================================"

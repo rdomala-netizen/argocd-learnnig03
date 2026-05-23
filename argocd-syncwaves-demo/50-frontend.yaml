@@ -1,0 +1,72 @@
+# ============================================================
+# Sync Phase — Wave 4: Frontend
+# ============================================================
+# PHASE: Sync
+# WAVE:  4 (deploys LAST — after backend API is healthy)
+#
+# The frontend makes API calls to the backend. Deploying it
+# last ensures users never hit a loading screen that can't
+# reach the API. By the time the frontend is live, the entire
+# stack (DB → Cache → API) is already healthy.
+#
+# After this wave is healthy, PostSync hooks fire.
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  labels:
+    app: bookstore
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bookstore
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        tier: frontend
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.25-alpine     # Simulates a frontend app
+          ports:
+            - containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: bookstore-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  selector:
+    app: bookstore
+    tier: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP

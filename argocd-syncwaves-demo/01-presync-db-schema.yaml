@@ -1,0 +1,59 @@
+# ============================================================
+# PreSync Hook — Wave -1: Database Schema Migration
+# ============================================================
+# PHASE: PreSync
+# WAVE:  -1 (runs AFTER wave -2 cluster check)
+#
+# Purpose: Apply database schema changes before the new app
+#          code is deployed. This ensures the DB is ready for
+#          the new version of the backend.
+#
+# Why wave -1 and not -2?
+#   The cluster check (wave -2) must pass first. If the cluster
+#   is unhealthy, we don't want to run migrations against a
+#   database that might not have enough resources.
+# ============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: presync-db-schema
+  namespace: bookstore
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: bookstore
+        phase: presync
+        wave: "neg1"
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "========================================"
+              echo "  PreSync | Wave -1 | DB Migration"
+              echo "========================================"
+              echo "[$(date)] Connecting to PostgreSQL..."
+              sleep 2
+              echo "[$(date)] Running migration 003_add_reviews..."
+              sleep 2
+              echo "[$(date)]   CREATE TABLE book_reviews (...)"
+              sleep 1
+              echo "[$(date)]   ALTER TABLE books ADD avg_rating"
+              sleep 1
+              echo "[$(date)]   CREATE INDEX idx_reviews_book_id"
+              sleep 1
+              echo "[$(date)] Migration complete. Schema is v3."
+              echo ""
+              echo "  Next: Sync phase begins (wave 0)"
+              echo "========================================"

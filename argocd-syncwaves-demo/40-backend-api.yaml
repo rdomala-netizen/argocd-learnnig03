@@ -36,7 +36,7 @@ spec:
         - name: api
           image: nginx:1.25-alpine     # Simulates a backend API
           ports:
-            - containerPort: 8080
+            - containerPort: 80
           envFrom:
             - configMapRef:
                 name: bookstore-config
@@ -61,7 +61,7 @@ spec:
           readinessProbe:
             httpGet:
               path: /
-              port: 8080
+              port: 80
             initialDelaySeconds: 5
             periodSeconds: 5
 ---
@@ -78,4 +78,4 @@ spec:
     tier: backend
   ports:
     - port: 8080
-      targetPort: 8080
+      targetPort: 80
